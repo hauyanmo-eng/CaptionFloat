@@ -1,0 +1,108 @@
+name: CaptionFloat
+options:
+  bundleIdPrefix: com.captionfloat
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+  xcodeVersion: "16.0"
+
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SWIFT_VERSION: "5.0"
+    CLANG_ENABLE_MODULES: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  CaptionFloat:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: CaptionFloat
+        excludes:
+          - Info.plist
+          - "*.entitlements"
+          - PrivacyInfo.xcprivacy
+      - path: Shared
+      - path: CaptionFloat/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.captionfloat.app
+        PRODUCT_NAME: CaptionFloat
+        PRODUCT_MODULE_NAME: CaptionFloat
+        INFOPLIST_FILE: CaptionFloat/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: CaptionFloat/CaptionFloat.entitlements
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        INFOPLIST_KEY_CFBundleDisplayName: CaptionFloat
+    entitlements:
+      path: CaptionFloat/CaptionFloat.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.captionfloat.shared
+    info:
+      path: CaptionFloat/Info.plist
+      properties:
+        CaptionFloatAppGroupIdentifier: group.com.captionfloat.shared
+        CaptionFloatBroadcastExtensionBundleID: com.captionfloat.app.broadcast
+    dependencies:
+      - target: CaptionFloatBroadcast
+        embed: true
+        codeSign: false
+    scheme:
+      gatherCoverageData: false
+
+  CaptionFloatBroadcast:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: CaptionFloatBroadcast
+        excludes:
+          - Info.plist
+          - "*.entitlements"
+          - PrivacyInfo.xcprivacy
+      - path: Shared
+      - path: CaptionFloatBroadcast/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.captionfloat.app.broadcast
+        PRODUCT_NAME: CaptionFloatBroadcast
+        PRODUCT_MODULE_NAME: CaptionFloatBroadcast
+        INFOPLIST_FILE: CaptionFloatBroadcast/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: CaptionFloatBroadcast/CaptionFloatBroadcast.entitlements
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+    entitlements:
+      path: CaptionFloatBroadcast/CaptionFloatBroadcast.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.captionfloat.shared
+    info:
+      path: CaptionFloatBroadcast/Info.plist
+      properties:
+        CaptionFloatAppGroupIdentifier: group.com.captionfloat.shared

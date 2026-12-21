@@ -1,0 +1,20 @@
+# Xcode / XcodeGen
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+Payload/
+*.xcresult
+
+# macOS
+.DS_Store
+
+# Swift
+.swiftpm/
+.build/
+
+# Python
+__pycache__/
+*.pyc
