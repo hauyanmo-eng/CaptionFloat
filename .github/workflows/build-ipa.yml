@@ -1,0 +1,104 @@
+name: Build CaptionFloat IPA
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest available Xcode
+        run: |
+          set -euo pipefail
+          echo "Installed Xcode apps:"
+          ls -d /Applications/Xcode*.app || true
+          LATEST="$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          echo "Selecting $LATEST"
+          sudo xcode-select -s "$LATEST"
+          xcodebuild -version
+          xcodebuild -showsdks | sed -n '1,40p'
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Validate project files
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/validate_project.py
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned CaptionFloat for iOS device
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project CaptionFloat.xcodeproj \
+            -scheme CaptionFloat \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA and stamp sideload entitlements
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/CaptionFloat.app"
+          APPEX="$APP/PlugIns/CaptionFloatBroadcast.appex"
+          test -d "$APP"
+          test -d "$APPEX"
+          test -f "$APP/CaptionFloat"
+          test -f "$APPEX/CaptionFloatBroadcast"
+
+          echo "Broadcast extension Info.plist:"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension' "$APPEX/Info.plist"
+          MODE="$(/usr/libexec/PlistBuddy -c \
+            'Print :NSExtension:RPBroadcastProcessMode' "$APPEX/Info.plist")"
+          if [ "$MODE" != "RPBroadcastProcessModeSampleBuffer" ]; then
+            echo "RPBroadcastProcessMode missing or nested: $MODE" >&2
+            exit 1
+          fi
+          if /usr/libexec/PlistBuddy -c \
+            'Print :NSExtension:NSExtensionAttributes:RPBroadcastProcessMode' \
+            "$APPEX/Info.plist" >/dev/null 2>&1; then
+            echo "RPBroadcastProcessMode must not be inside NSExtensionAttributes" >&2
+            exit 1
+          fi
+
+          # Unsigned binaries do not carry entitlements. Sideload tools
+          # keep an App Group only when the Mach-O already declares one,
+          # so stamp ad-hoc entitlements here. The IPA is still not
+          # signed with an Apple Developer certificate.
+          codesign --force --sign - --timestamp=none \
+            --generate-entitlement-der \
+            --entitlements \
+            CaptionFloatBroadcast/CaptionFloatBroadcast.entitlements \
+            "$APPEX"
+          codesign --force --sign - --timestamp=none \
+            --generate-entitlement-der \
+            --entitlements CaptionFloat/CaptionFloat.entitlements \
+            "$APP"
+
+          rm -rf Payload CaptionFloat-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry CaptionFloat-unsigned.ipa Payload
+          ls -lh CaptionFloat-unsigned.ipa
+          unzip -l CaptionFloat-unsigned.ipa | sed -n '1,80p'
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CaptionFloat-unsigned-ipa
+          path: CaptionFloat-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
