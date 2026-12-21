@@ -56,11 +56,6 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.captionfloat.shared
-    info:
-      path: CaptionFloat/Info.plist
-      properties:
-        CaptionFloatAppGroupIdentifier: group.com.captionfloat.shared
-        CaptionFloatBroadcastExtensionBundleID: com.captionfloat.app.broadcast
     dependencies:
       - target: CaptionFloatBroadcast
         embed: true
@@ -102,7 +97,3 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.captionfloat.shared
-    info:
-      path: CaptionFloatBroadcast/Info.plist
-      properties:
-        CaptionFloatAppGroupIdentifier: group.com.captionfloat.shared
