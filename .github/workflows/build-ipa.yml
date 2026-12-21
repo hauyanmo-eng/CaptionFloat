@@ -29,8 +29,9 @@ jobs:
 
       - name: Validate project files
         run: |
-          python3 -m pip install --quiet pyyaml
-          python3 scripts/validate_project.py
+          python3 -m venv /tmp/captionfloat-venv
+          /tmp/captionfloat-venv/bin/pip install --quiet pyyaml
+          /tmp/captionfloat-venv/bin/python scripts/validate_project.py
 
       - name: Generate Xcode project
         run: xcodegen generate
