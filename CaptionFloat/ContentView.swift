@@ -15,6 +15,7 @@ struct ContentView: View {
                     languageCard
                     liveCaptionCard
                     controlsCard
+                    subtitlePositionCard
                     previewCard
                     statusCard
                     instructionsCard
@@ -137,6 +138,28 @@ struct ContentView: View {
         .cardStyle()
     }
 
+    private var subtitlePositionCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Subtitle position", systemImage: "text.viewfinder")
+                .font(.headline)
+            Picker("Subtitle position", selection: $settings.regionMode) {
+                ForEach(CaptureRegionMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            Text(settings.regionMode.explanation)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            CaptureBandPreview(
+                topPercent: settings.bandTopPercent,
+                bottomPercent: settings.bandBottomPercent,
+                mode: settings.regionMode
+            )
+        }
+        .cardStyle()
+    }
+
     private var previewCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Floating window preview", systemImage: "pip")
@@ -158,7 +181,9 @@ struct ContentView: View {
                 .font(.headline)
             statusRow("Screen capture", model.broadcastActive ? "Running" : "Stopped")
             statusRow("Floating window", pip.isActive ? "Visible" : "Hidden")
-            statusRow("Shared App Group", model.sharedContainerReady ? model.resolvedAppGroup : "Unavailable — reinstall and keep app extensions")
+            statusRow("Connection method", model.connectionMethodText)
+            statusRow("Broadcast extension", model.extensionLinkText)
+            statusRow("Subtitle position", settings.regionMode.title)
             statusRow("Translation", translator.isReady ? "Ready" : "Waiting for language packs")
         }
         .cardStyle()
@@ -168,7 +193,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("If captions are missed", systemImage: "slider.horizontal.3")
                 .font(.headline)
-            Text("Open Settings and move the capture band so the yellow area covers Netflix’s Japanese subtitles. The default is the bottom 25% of the screen.")
+            Text("If Japanese text appears but no translation does, check Subtitle position above. Netflix Japanese CC is often vertical on the right side; Auto handles both that and bottom subtitles. Use Custom with the band sliders in Settings for unusual layouts.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

@@ -54,6 +54,12 @@ def check_yaml() -> None:
         for name in ("CaptionFloat", "CaptionFloatBroadcast"):
             if name not in targets:
                 fail(f"project.yml is missing target {name}")
+        for name in ("CaptionFloat", "CaptionFloatBroadcast"):
+            if "info" in targets.get(name, {}):
+                fail(
+                    f"project.yml target {name} must not contain an 'info:' block; "
+                    "XcodeGen would rewrite the checked-in Info.plist and drop NSExtension keys"
+                )
         app = targets.get("CaptionFloat", {})
         deps = app.get("dependencies", [])
         if not any(dep.get("target") == "CaptionFloatBroadcast" and dep.get("embed") for dep in deps if isinstance(dep, dict)):
@@ -105,6 +111,8 @@ def check_sources() -> None:
         "CaptionFloatBroadcast/CaptionFrameProcessor.swift",
         "Shared/AppGroupResolver.swift",
         "Shared/DarwinBridge.swift",
+        "Shared/LoopbackIPC.swift",
+        "Shared/CaptureSettings.swift",
         "README.md",
     ]
     for relative in required:
@@ -124,6 +132,17 @@ def check_sources() -> None:
         fail("ContentView must attach translationTask")
     if "LRUCache" not in translator and "LRUCache" not in (ROOT / "CaptionFloat/LRUCache.swift").read_text(encoding="utf-8"):
         fail("LRU cache is missing")
+
+    loopback = ROOT / "Shared/LoopbackIPC.swift"
+    if loopback.exists():
+        text = loopback.read_text(encoding="utf-8")
+        for needle in ("NWListener", "NWConnection", "loopback"):
+            if needle not in text:
+                fail(f"Shared/LoopbackIPC.swift is missing {needle}")
+
+    processor = (ROOT / "CaptionFloatBroadcast/CaptionFrameProcessor.swift").read_text(encoding="utf-8")
+    if "rightVerticalStrip" not in processor:
+        fail("CaptionFrameProcessor must support the right-side vertical subtitle strip")
 
     for path in list((ROOT / "CaptionFloat").glob("*.swift")) + list((ROOT / "CaptionFloatBroadcast").glob("*.swift")) + list((ROOT / "Shared").glob("*.swift")):
         text = path.read_text(encoding="utf-8")

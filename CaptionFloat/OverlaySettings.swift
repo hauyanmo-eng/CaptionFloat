@@ -28,6 +28,9 @@ final class OverlaySettings: ObservableObject {
     @Published var ocrAccurate: Bool {
         didSet { persistCapture() }
     }
+    @Published var regionMode: CaptureRegionMode {
+        didSet { persistCapture() }
+    }
 
     private var isLoading = true
 
@@ -36,7 +39,9 @@ final class OverlaySettings: ObservableObject {
         fontSize = defaults.object(forKey: SharedDefaultsKey.fontSize) as? Double ?? 24
         backgroundOpacity = defaults.object(forKey: SharedDefaultsKey.backgroundOpacity) as? Double ?? 0.62
         showOriginalJapanese = defaults.object(forKey: SharedDefaultsKey.showOriginalJapanese) as? Bool ?? false
-        ocrAccurate = defaults.object(forKey: SharedDefaultsKey.ocrAccurate) as? Bool ?? false
+        // Accurate OCR is the default from v2 on (fast OCR is unreliable for Japanese).
+        _ = CaptureSettings.load()
+        ocrAccurate = defaults.object(forKey: SharedDefaultsKey.ocrAccurate) as? Bool ?? true
 
         let bg = Self.color(
             defaults: defaults,
@@ -59,6 +64,8 @@ final class OverlaySettings: ObservableObject {
         let capture = CaptureSettings.load()
         bandTopPercent = capture.bandTopPercent
         bandBottomPercent = capture.bandBottomPercent
+        regionMode = capture.regionMode
+        ocrAccurate = capture.ocrAccurate
         isLoading = false
     }
 
@@ -70,11 +77,21 @@ final class OverlaySettings: ObservableObject {
         UIColor(textColor)
     }
 
+    var captureSettings: CaptureSettings {
+        CaptureSettings(
+            bandTopPercent: bandTopPercent,
+            bandBottomPercent: bandBottomPercent,
+            ocrAccurate: ocrAccurate,
+            regionMode: regionMode
+        ).clamped()
+    }
+
     func clampBandIfNeeded() {
         let clamped = CaptureSettings(
             bandTopPercent: bandTopPercent,
             bandBottomPercent: bandBottomPercent,
-            ocrAccurate: ocrAccurate
+            ocrAccurate: ocrAccurate,
+            regionMode: regionMode
         ).clamped()
         if clamped.bandTopPercent != bandTopPercent {
             bandTopPercent = clamped.bandTopPercent
@@ -102,7 +119,8 @@ final class OverlaySettings: ObservableObject {
         CaptureSettings(
             bandTopPercent: bandTopPercent,
             bandBottomPercent: bandBottomPercent,
-            ocrAccurate: ocrAccurate
+            ocrAccurate: ocrAccurate,
+            regionMode: regionMode
         ).save()
     }
 

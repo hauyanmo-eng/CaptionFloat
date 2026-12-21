@@ -45,11 +45,26 @@ struct SettingsView: View {
                 Toggle("Show original Japanese above Traditional Chinese", isOn: $settings.showOriginalJapanese)
             }
 
-            Section("Subtitle capture band") {
-                Text("Match this yellow band to the height of Netflix Japanese captions. Percentages are measured from the top of the screen.")
+            Section("Subtitle position") {
+                Picker("Subtitle position", selection: $settings.regionMode) {
+                    ForEach(CaptureRegionMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                Text(settings.regionMode.explanation)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                CaptureBandPreview(topPercent: settings.bandTopPercent, bottomPercent: settings.bandBottomPercent)
+                CaptureBandPreview(
+                    topPercent: settings.bandTopPercent,
+                    bottomPercent: settings.bandBottomPercent,
+                    mode: settings.regionMode
+                )
+            }
+
+            Section("Custom capture band") {
+                Text("Used only when Subtitle position is Custom. Percentages are measured from the top of the screen.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 VStack(alignment: .leading) {
                     Text("Band top: \(Int(settings.bandTopPercent))%")
                     Slider(value: $settings.bandTopPercent, in: 0.0...92.0, step: 1.0)
@@ -58,7 +73,7 @@ struct SettingsView: View {
                     Text("Band bottom: \(Int(settings.bandBottomPercent))%")
                     Slider(value: $settings.bandBottomPercent, in: 8.0...100.0, step: 1.0)
                 }
-                Toggle("More accurate OCR (slightly slower)", isOn: $settings.ocrAccurate)
+                Toggle("More accurate OCR (recommended for Japanese)", isOn: $settings.ocrAccurate)
             }
 
             Section("Preview") {

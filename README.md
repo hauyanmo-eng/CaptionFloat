@@ -83,7 +83,7 @@ AltStore and SideStore also work. Use the same IPA, keep the broadcast extension
 
 ### App Group note
 
-CaptionFloat uses the App Group `group.com.captionfloat.shared`. Sideload tools sometimes rename that group (for example by adding your Team ID) or strip it if extensions are removed. The app reads the real group from the installed provisioning profile, so a renamed group still works. If the CaptionFloat status screen says **Shared App Group: Unavailable**, reinstall and make sure the broadcast extension was not removed.
+CaptionFloat can pass captions through the App Group `group.com.captionfloat.shared`, but a free Apple ID sideload usually strips App Groups. From version 2 the broadcast extension also sends captions to the main app directly over a local link inside the iPad (`127.0.0.1:49173`). This needs no App Group and no network permission. On the Status card, **Connection method** shows `Local link (free Apple ID)` and **Broadcast extension** shows `Connected` while screen capture is running. Keep CaptionFloat open (or the floating window started) before starting the broadcast, so the app is ready to receive.
 
 ## 4. First launch: download the offline language packs
 
@@ -118,15 +118,16 @@ To stop:
 - Tap **Stop Floating Window** in CaptionFloat, or close the PiP window
 - Stop the broadcast from the red recording indicator, or start the broadcast picker again and stop it
 
-## 6. Match the caption band if OCR misses lines
+## 6. Choose the subtitle position if OCR misses lines
 
-Netflix usually draws Japanese captions near the bottom of the picture. CaptionFloat’s default capture band is the **bottom 25%** of the screen.
+Netflix Japanese closed captions are often **vertical text on the right side** of the screen. Other titles put horizontal subtitles along the bottom. The **Subtitle position** picker on the main screen (and in Settings) chooses where CaptionFloat looks:
 
-If the translation is late, blank, or picking up the wrong text:
+- **Auto** (default): checks both the right-side vertical strip and the bottom of the screen, and uses whichever contains Japanese text.
+- **Right vertical**: only the right side, for vertical Japanese captions.
+- **Bottom**: only the bottom 26% of the screen.
+- **Custom**: only the horizontal band set by the **Band top** and **Band bottom** sliders in Settings.
 
-1. Open CaptionFloat → **Settings**
-2. Move **Band top** and **Band bottom** until the yellow preview covers the Japanese captions and as little of the picture as possible
-3. Leave **More accurate OCR** off for the lowest delay. Turn it on only if fast OCR misreads characters
+The yellow preview shows the area being read. **More accurate OCR** is on by default because it reads Japanese, including vertical Japanese, much more reliably. Turning it off lowers delay slightly but may misread characters.
 
 Other live overlay controls in Settings:
 
@@ -139,10 +140,10 @@ Other live overlay controls in Settings:
 
 1. `CaptionFloatBroadcast` receives screen frames from ReplayKit.
 2. It keeps only about 4–5 frames per second and wraps each frame in `autoreleasepool` so the extension stays well under the 50 MB broadcast memory cap.
-3. It crops immediately to your subtitle band.
+3. It crops immediately to the selected subtitle area (right-side vertical strip, bottom band, both in Auto, or the custom band).
 4. A cheap pixel-difference check skips Vision OCR when the caption area has not changed.
-5. When the band changes, on-device Vision OCR reads `ja-JP` text and ignores duplicate lines.
-6. The Japanese string is written to the shared App Group and the main app is woken with a Darwin notification.
+5. When the area changes, on-device Vision OCR reads `ja-JP` text. Vertical columns are ordered right-to-left, and obvious noise such as timestamps is ignored.
+6. The Japanese string is sent to the main app over the local link (`127.0.0.1`), and also through the shared App Group when one is available.
 7. CaptionFloat translates `ja` → `zh-Hant` with `TranslationSession` / `.translationTask`, using a small in-memory LRU cache so repeated lines appear immediately.
 8. The translated text is drawn into sample-buffer frames and shown in a custom Picture in Picture window.
 
@@ -153,7 +154,7 @@ Other live overlay controls in Settings:
 | `project.yml` | XcodeGen spec for the app and broadcast extension |
 | `CaptionFloat/` | Main SwiftUI app, Translation, PiP overlay, settings |
 | `CaptionFloatBroadcast/` | ReplayKit Broadcast Upload Extension |
-| `Shared/` | App Group IPC, Darwin notifications, capture settings |
+| `Shared/` | Local-link (loopback TCP) IPC, optional App Group IPC, Darwin notifications, capture settings |
 | `.github/workflows/build-ipa.yml` | Free macOS cloud build that produces `CaptionFloat-unsigned.ipa` |
 | `scripts/validate_project.py` | YAML / plist / source checks used by CI |
 
@@ -180,7 +181,7 @@ Trust the developer certificate, confirm Developer Mode is on, and reinstall. Fr
 The extension was not installed. Reinstall and keep app extensions enabled.
 
 **Capture starts, but the floating window never shows Japanese or Chinese text.**  
-Confirm the status screen says the App Group is available, Netflix Japanese captions are actually on, and the capture band covers those captions.
+Confirm the Status card shows **Broadcast extension: Connected** while the broadcast is running, that Netflix Japanese captions are actually on, and that **Subtitle position** matches where the captions appear.
 
 **iOS says translation languages are missing.**  
 Download Japanese and Traditional Chinese as described in section 4, then tap **Prepare Language Packs**.

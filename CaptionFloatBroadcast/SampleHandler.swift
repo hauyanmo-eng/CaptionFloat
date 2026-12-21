@@ -5,23 +5,39 @@ import Foundation
 
 final class SampleHandler: RPBroadcastSampleHandler {
     private let processor = CaptionFrameProcessor()
+    private let loopback = LoopbackCaptionClient()
     private var sequence = 0
     private var lastPublishedText = ""
     private var settingsObserver: UUID?
+
+    override init() {
+        super.init()
+        loopback.onSettings = { [weak self] settings in
+            self?.processor.applyRemoteSettings(settings)
+        }
+    }
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         processor.reloadSettings()
         lastPublishedText = ""
         sequence = 0
-        CaptionIPC.writeStatus(
-            BroadcastStatusPayload(active: true, timestamp: Date().timeIntervalSince1970, lastError: nil)
-        )
-        CaptionIPC.writeCaption(
-            CaptionPayload(sequence: 0, japanese: "", timestamp: Date().timeIntervalSince1970, broadcastActive: true)
-        )
+
+        // Local link to the main app (works even when a free Apple ID strips the App Group).
+        loopback.start()
+
+        let status = BroadcastStatusPayload(active: true, timestamp: Date().timeIntervalSince1970, lastError: nil)
+        let initial = CaptionPayload(sequence: 0, japanese: "", timestamp: Date().timeIntervalSince1970, broadcastActive: true)
+        if AppGroupResolver.hasSharedContainer() {
+            CaptionIPC.writeStatus(status)
+            CaptionIPC.writeCaption(initial)
+        }
+        loopback.send(.status(active: true))
+        loopback.send(.caption(initial))
         DarwinBridge.shared.post(CaptionFloatConfig.broadcastStartedDarwinName)
 
         settingsObserver = DarwinBridge.shared.observe(CaptionFloatConfig.settingsDarwinName) { [weak self] in
+            // Only meaningful when the App Group is shared; otherwise settings arrive over the loopback link.
+            guard AppGroupResolver.hasSharedContainer() else { return }
             self?.processor.reloadSettings()
         }
     }
@@ -41,17 +57,19 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         settingsObserver = nil
         processor.shutdown()
-        CaptionIPC.writeCaption(
-            CaptionPayload(
-                sequence: sequence + 1,
-                japanese: "",
-                timestamp: Date().timeIntervalSince1970,
-                broadcastActive: false
+        let finalCaption = CaptionPayload(
+            sequence: sequence + 1,
+            japanese: "",
+            timestamp: Date().timeIntervalSince1970,
+            broadcastActive: false
+        )
+        if AppGroupResolver.hasSharedContainer() {
+            CaptionIPC.writeCaption(finalCaption)
+            CaptionIPC.writeStatus(
+                BroadcastStatusPayload(active: false, timestamp: Date().timeIntervalSince1970, lastError: nil)
             )
-        )
-        CaptionIPC.writeStatus(
-            BroadcastStatusPayload(active: false, timestamp: Date().timeIntervalSince1970, lastError: nil)
-        )
+        }
+        loopback.stop(finalMessages: [.caption(finalCaption), .status(active: false)])
         DarwinBridge.shared.post(CaptionFloatConfig.broadcastStoppedDarwinName)
     }
 
@@ -69,13 +87,15 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard normalized != lastPublishedText else { return }
         lastPublishedText = normalized
         sequence += 1
-        CaptionIPC.writeCaption(
-            CaptionPayload(
-                sequence: sequence,
-                japanese: normalized,
-                timestamp: Date().timeIntervalSince1970,
-                broadcastActive: true
-            )
+        let payload = CaptionPayload(
+            sequence: sequence,
+            japanese: normalized,
+            timestamp: Date().timeIntervalSince1970,
+            broadcastActive: true
         )
+        if AppGroupResolver.hasSharedContainer() {
+            CaptionIPC.writeCaption(payload)
+        }
+        loopback.send(.caption(payload))
     }
 }
