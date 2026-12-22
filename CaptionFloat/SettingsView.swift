@@ -7,20 +7,21 @@ struct OverlayStylePreview: View {
 
     var body: some View {
         VStack(spacing: 6) {
+            Spacer(minLength: 0)
             if settings.showOriginalJapanese, !japanese.isEmpty {
-                Text(japanese)
+                Text(CaptionLineCleaner.collapseDuplicateLines(japanese))
                     .font(.system(size: CGFloat(max(12, settings.fontSize * 0.72)), weight: .medium))
                     .foregroundStyle(settings.textColor.opacity(0.82))
                     .multilineTextAlignment(.center)
             }
-            Text(chinese)
+            Text(chinese.isEmpty ? chinese : CaptionLineCleaner.collapseDuplicateLines(chinese))
                 .font(.system(size: CGFloat(settings.fontSize), weight: .semibold))
                 .foregroundStyle(settings.textColor)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, minHeight: 120)
+        .frame(maxWidth: .infinity, minHeight: 120, alignment: .bottom)
         .background(settings.backgroundColor.opacity(settings.backgroundOpacity), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

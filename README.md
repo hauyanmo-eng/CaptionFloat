@@ -83,7 +83,7 @@ AltStore and SideStore also work. Use the same IPA, keep the broadcast extension
 
 ### App Group note
 
-CaptionFloat can pass captions through the App Group `group.com.captionfloat.shared`, but a free Apple ID sideload usually strips App Groups. From version 2 the broadcast extension also sends captions to the main app directly over a local link inside the iPad (`127.0.0.1:49173`). This needs no App Group and no network permission. On the Status card, **Connection method** shows `Local link (free Apple ID)` and **Broadcast extension** shows `Connected` while screen capture is running. Keep CaptionFloat open (or the floating window started) before starting the broadcast, so the app is ready to receive.
+CaptionFloat can pass captions through the App Group `group.com.captionfloat.shared`, but a free Apple ID sideload usually strips App Groups. From version 2 the broadcast extension also sends captions to the main app directly over a local link inside the iPad (`127.0.0.1:49173`). Version 3 keeps that link and fixes repeated overlay lines plus caption order. This needs no App Group and no network permission. On the Status card, **Connection method** shows `Local link (free Apple ID)` and **Broadcast extension** shows `Connected` while screen capture is running. Keep CaptionFloat open (or the floating window started) before starting the broadcast, so the app is ready to receive.
 
 ## 4. First launch: download the offline language packs
 
@@ -142,7 +142,7 @@ Other live overlay controls in Settings:
 2. It keeps only about 4–5 frames per second and wraps each frame in `autoreleasepool` so the extension stays well under the 50 MB broadcast memory cap.
 3. It crops immediately to the selected subtitle area (right-side vertical strip, bottom band, both in Auto, or the custom band).
 4. A cheap pixel-difference check skips Vision OCR when the caption area has not changed.
-5. When the area changes, on-device Vision OCR reads `ja-JP` text. Vertical columns are ordered right-to-left, and obvious noise such as timestamps is ignored.
+5. When the area changes, on-device Vision OCR reads `ja-JP` text. Vertical columns are ordered right-to-left, overlapping or repeated OCR lines are dropped, and obvious noise such as timestamps is ignored. The overlay shows those lines top to bottom, with the newest line at the bottom.
 6. The Japanese string is sent to the main app over the local link (`127.0.0.1`), and also through the shared App Group when one is available.
 7. CaptionFloat translates `ja` → `zh-Hant` with `TranslationSession` / `.translationTask`, using a small in-memory LRU cache so repeated lines appear immediately.
 8. The translated text is drawn into sample-buffer frames and shown in a custom Picture in Picture window.

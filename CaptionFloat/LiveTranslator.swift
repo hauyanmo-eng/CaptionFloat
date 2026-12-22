@@ -47,7 +47,7 @@ final class LiveTranslator: ObservableObject {
             return
         }
         if let cached = cache.value(for: japanese) {
-            onTranslation?(japanese, cached)
+            onTranslation?(japanese, CaptionLineCleaner.collapseDuplicateLines(cached))
             return
         }
         continuation?.yield(japanese)
@@ -74,12 +74,16 @@ final class LiveTranslator: ObservableObject {
             if japanese.isEmpty { continue }
             if japanese != latestRequested { continue }
             if let cached = cache.value(for: japanese) {
-                onTranslation?(japanese, cached)
+                onTranslation?(japanese, CaptionLineCleaner.collapseDuplicateLines(cached))
                 continue
             }
             do {
                 let response = try await session.translate(japanese)
-                let translated = response.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
+                // Translation keeps the OCR line order; it does not reverse columns.
+                // Collapse any repeated line the model echoes back.
+                let translated = CaptionLineCleaner.collapseDuplicateLines(
+                    response.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
+                )
                 cache.insert(translated, for: japanese)
                 if currentGeneration == generation, japanese == latestRequested {
                     lastError = nil

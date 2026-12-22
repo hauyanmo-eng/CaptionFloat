@@ -24,10 +24,11 @@ enum SubtitleFrameRenderer {
             path.fill()
 
             var lines: [NSAttributedString] = []
-            if settings.showOriginalJapanese, !japanese.isEmpty {
-                lines.append(attributed(japanese, fontSize: max(12, settings.fontSize * 0.72), color: settings.textColor.withAlphaComponent(0.82), weight: .medium))
+            let japaneseText = CaptionLineCleaner.collapseDuplicateLines(japanese)
+            if settings.showOriginalJapanese, !japaneseText.isEmpty {
+                lines.append(attributed(japaneseText, fontSize: max(12, settings.fontSize * 0.72), color: settings.textColor.withAlphaComponent(0.82), weight: .medium))
             }
-            let chineseText = chinese.isEmpty ? "等待字幕…" : chinese
+            let chineseText = chinese.isEmpty ? "等待字幕…" : CaptionLineCleaner.collapseDuplicateLines(chinese)
             lines.append(attributed(chineseText, fontSize: settings.fontSize, color: settings.textColor, weight: .semibold))
 
             let combined = NSMutableAttributedString()
@@ -38,8 +39,26 @@ enum SubtitleFrameRenderer {
                 combined.append(line)
             }
 
+            // Draw from the bottom so the newest line stays at the bottom and older lines move up.
+            // The first line of the string is still the top of the caption, so a two-line sentence
+            // reads top to bottom.
             let textRect = inset.insetBy(dx: 18, dy: 12)
-            combined.draw(with: textRect, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            let bounds = combined.boundingRect(
+                with: CGSize(width: textRect.width, height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                context: nil
+            )
+            let textHeight = ceil(bounds.height)
+            let drawRect = CGRect(
+                x: textRect.minX,
+                y: textRect.maxY - textHeight,
+                width: textRect.width,
+                height: max(textHeight, 1)
+            )
+            context.cgContext.saveGState()
+            context.cgContext.clip(to: textRect)
+            combined.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            context.cgContext.restoreGState()
         }
     }
 
