@@ -28,13 +28,12 @@ final class AppModel: ObservableObject {
     private var lastSequence = -1
     private var didStart = false
     private var cancellables: Set<AnyCancellable> = []
+    private var scroll = CaptionScrollBuffer()
 
     init() {
         translator.onTranslation = { [weak self] japanese, chinese in
             guard let self else { return }
-            self.japaneseCaption = japanese
-            self.chineseCaption = chinese
-            self.pip.update(japanese: japanese, chinese: chinese)
+            self.ingestTranslatedCaption(japanese: japanese, chinese: chinese)
         }
 
         settings.objectWillChange
@@ -136,6 +135,7 @@ final class AppModel: ObservableObject {
             self.loopbackBroadcastActive = active
             self.refreshSharedState()
             if !active {
+                self.scroll.reset()
                 self.showIdleIfNeeded()
             }
         }
@@ -172,6 +172,7 @@ final class AppModel: ObservableObject {
         }
         stoppedObserver = DarwinBridge.shared.observe(CaptionFloatConfig.broadcastStoppedDarwinName) { [weak self] in
             DispatchQueue.main.async {
+                self?.scroll.reset()
                 self?.refreshSharedState()
                 self?.ingestLatestCaption()
             }
@@ -204,16 +205,43 @@ final class AppModel: ObservableObject {
     private func apply(_ payload: CaptionPayload) {
         lastCaptionTime = Date()
         broadcastActive = payload.broadcastActive || (sharedContainerReady && CaptionIPC.readStatus().active) || loopbackBroadcastActive
-        japaneseCaption = payload.japanese
-        translator.translate(payload.japanese)
-        if payload.japanese.isEmpty {
-            chineseCaption = ""
-            pip.update(japanese: "", chinese: broadcastActive ? "等待日文字幕…" : "螢幕擷取已停止")
+        if !payload.broadcastActive {
+            scroll.reset()
+        }
+        let source = CaptionSourceFilter.keepSourceLines(payload.japanese)
+        japaneseCaption = scroll.isEmpty ? source : scroll.japaneseText
+        translator.translate(source)
+        if source.isEmpty {
+            if scroll.isEmpty {
+                chineseCaption = ""
+                pip.update(japanese: "", chinese: broadcastActive ? "等待日文字幕…" : "螢幕擷取已停止")
+            } else {
+                japaneseCaption = scroll.japaneseText
+                chineseCaption = scroll.chineseText
+                pip.update(japanese: scroll.japaneseText, chinese: scroll.chineseText)
+            }
         }
     }
 
+    private func ingestTranslatedCaption(japanese: String, chinese: String) {
+        if japanese.isEmpty {
+            if scroll.isEmpty {
+                japaneseCaption = ""
+                chineseCaption = ""
+                pip.update(japanese: "", chinese: broadcastActive ? "等待日文字幕…" : "螢幕擷取已停止")
+            }
+            return
+        }
+        scroll.ingest(japanese: japanese, chinese: chinese)
+        japaneseCaption = scroll.japaneseText
+        chineseCaption = scroll.chineseText
+        pip.update(japanese: scroll.japaneseText, chinese: scroll.chineseText)
+    }
+
     private func showIdleIfNeeded() {
-        guard japaneseCaption.isEmpty, !broadcastActive else { return }
+        guard !broadcastActive else { return }
+        scroll.reset()
+        japaneseCaption = ""
         chineseCaption = ""
         pip.update(japanese: "", chinese: "螢幕擷取已停止")
     }

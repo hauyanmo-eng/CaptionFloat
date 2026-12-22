@@ -63,6 +63,7 @@ private struct RecognizedLine {
 private struct RegionReading {
     var text: String
     var japaneseCount: Int
+    var kanaCount: Int
 }
 
 final class CaptionFrameProcessor {
@@ -232,7 +233,7 @@ final class CaptionFrameProcessor {
         for index in regions.indices {
             autoreleasepool {
                 guard let cropped = crops[index] else {
-                    readings.append(RegionReading(text: "", japaneseCount: 0))
+                    readings.append(RegionReading(text: "", japaneseCount: 0, kanaCount: 0))
                     return
                 }
                 readings.append(recognize(cropped, region: regions[index]))
@@ -271,9 +272,18 @@ final class CaptionFrameProcessor {
         }
     }
 
-    /// Picks the region that contains Japanese text. When both do, the one with more Japanese characters wins
-    /// (ties go to the right-side vertical strip, which is listed first).
+    /// Picks the region that contains Japanese text. Readings with kana win over kanji-only
+    /// readings, because the floating window's Traditional Chinese shares kanji with Japanese
+    /// and would otherwise outscore the real caption. Ties go to the right-side strip.
     private static func choose(_ readings: [RegionReading], regions: [CaptureRegion]) -> String {
+        let kanaReadings = readings.filter { $0.kanaCount > 0 && !$0.text.isEmpty }
+        if let best = kanaReadings.max(by: { lhs, rhs in
+            if lhs.kanaCount != rhs.kanaCount { return lhs.kanaCount < rhs.kanaCount }
+            return lhs.japaneseCount < rhs.japaneseCount
+        }) {
+            return best.text
+        }
+
         var best: RegionReading?
         for reading in readings where reading.japaneseCount > 0 {
             if let current = best {
@@ -285,7 +295,6 @@ final class CaptionFrameProcessor {
             }
         }
         if let best { return best.text }
-        // No Japanese characters anywhere: fall back to any non-empty reading (e.g. Latin names), else empty.
         return readings.first(where: { !$0.text.isEmpty })?.text ?? ""
     }
 
@@ -294,7 +303,7 @@ final class CaptionFrameProcessor {
         do {
             try handler.perform([request])
         } catch {
-            return RegionReading(text: "", japaneseCount: 0)
+            return RegionReading(text: "", japaneseCount: 0, kanaCount: 0)
         }
 
         var lines: [RecognizedLine] = (request.results ?? []).compactMap { observation in
@@ -302,13 +311,15 @@ final class CaptionFrameProcessor {
             guard candidate.confidence >= CaptionFloatConfig.ocrConfidenceFloor else { return nil }
             let trimmed = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty, !Self.isNoise(trimmed) else { return nil }
+            // Drop the overlay's own Chinese and Netflix controls before they can freeze in the window.
+            guard CaptionSourceFilter.shouldKeepSourceLine(trimmed) else { return nil }
             return RecognizedLine(text: trimmed, box: observation.boundingBox, confidence: candidate.confidence)
         }
 
-        guard !lines.isEmpty else { return RegionReading(text: "", japaneseCount: 0) }
+        guard !lines.isEmpty else { return RegionReading(text: "", japaneseCount: 0, kanaCount: 0) }
 
         lines = Self.deduplicate(lines)
-        guard !lines.isEmpty else { return RegionReading(text: "", japaneseCount: 0) }
+        guard !lines.isEmpty else { return RegionReading(text: "", japaneseCount: 0, kanaCount: 0) }
 
         // The right-side Netflix strip is always vertical Japanese. Do not fall back
         // to left-to-right sorting just because a short column's box is wider than it is tall
@@ -330,9 +341,11 @@ final class CaptionFrameProcessor {
             displayLines = displayLines.filter { Self.japaneseCharacterCount($0) > 0 || $0.count >= 2 }
         }
 
-        let text = Self.normalize(displayLines.joined(separator: "\n"))
+        let text = CaptionSourceFilter.keepSourceLines(Self.normalize(displayLines.joined(separator: "\n")))
         let count = Self.japaneseCharacterCount(text)
-        return RegionReading(text: count > 0 ? text : (japaneseTotal == 0 && !text.isEmpty ? text : ""), japaneseCount: count)
+        let kana = CaptionSourceFilter.kanaCount(text)
+        let kept = count > 0 ? text : (japaneseTotal == 0 && !text.isEmpty ? text : "")
+        return RegionReading(text: kept, japaneseCount: kept.isEmpty ? 0 : count, kanaCount: kept.isEmpty ? 0 : kana)
     }
 
     /// Drop overlapping Vision observations and repeated copies of the same caption line.
